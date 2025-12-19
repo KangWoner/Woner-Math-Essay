@@ -30,6 +30,12 @@ export interface GradingResult {
     badPoints?: string[]; // Deprecated but kept for compatibility
     weakTopics: string[]; // e.g., "미분계수 정의", "삼각함수 덧셈정리"
     corrections: string;
+
+    // Premium Report Feature
+    feedbackDetailed?: {
+        layoutAdvice: string[]; // 답안 가독성/구조 조언
+        conceptDefinitions: string[]; // 용어의 명확한 정의/개념 설명
+    };
 }
 
 export interface Submission {

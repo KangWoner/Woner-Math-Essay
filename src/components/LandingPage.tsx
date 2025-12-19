@@ -1,18 +1,24 @@
 import React, { useState } from 'react';
 import { BookOpen, PenTool, TrendingUp, CheckCircle, ArrowRight, Search, CreditCard, Sparkles } from 'lucide-react';
-import { Link } from 'react-router-dom';
+import { Link, useNavigate } from 'react-router-dom';
 import { PaymentCheckout } from './PaymentCheckout';
 import { AiGrading } from './AiGrading';
+import { LoginModal } from './LoginModal';
 import { auth, db } from '../firebaseConfig';
 import { doc, increment, setDoc, serverTimestamp } from 'firebase/firestore';
-import { onAuthStateChanged } from 'firebase/auth';
+import { onAuthStateChanged, signOut } from 'firebase/auth';
 
 export const LandingPage: React.FC = () => {
     // Payment Modal State
     const [isPaymentOpen, setIsPaymentOpen] = useState(false);
     // AI Grading Modal State
     const [isAiGradingOpen, setIsAiGradingOpen] = useState(false);
+    // Login Modal State
+    const [isLoginModalOpen, setIsLoginModalOpen] = useState(false);
+
     const [user, setUser] = useState<any>(null);
+    const [targetUniversity, setTargetUniversity] = useState("연세대");
+    const navigate = useNavigate();
 
     React.useEffect(() => {
         return onAuthStateChanged(auth, u => setUser(u));
@@ -20,7 +26,7 @@ export const LandingPage: React.FC = () => {
 
     const handlePaymentSuccess = async () => {
         if (!user) {
-            alert("로그인이 필요합니다. 상단 '로그인' 버튼을 눌러주세요.");
+            setIsLoginModalOpen(true);
             return;
         }
 
@@ -45,7 +51,7 @@ export const LandingPage: React.FC = () => {
             {/* Payment Modal */}
             {isPaymentOpen && (
                 <PaymentCheckout
-                    orderName="워너샘 수리논술 프리패스 (1개월)"
+                    orderName="Woner샘 수리논술 프리패스 (1개월)"
                     price={50000}
                     onCancel={() => setIsPaymentOpen(false)}
                     onSuccess={handlePaymentSuccess}
@@ -57,67 +63,108 @@ export const LandingPage: React.FC = () => {
                 <AiGrading onClose={() => setIsAiGradingOpen(false)} />
             )}
 
-            {/* Navbar */}
-            <nav className="fixed w-full z-50 bg-white/90 backdrop-blur-md border-b border-slate-100">
-                <div className="max-w-6xl mx-auto px-4 h-16 flex items-center justify-between">
-                    <div className="flex items-center gap-2">
-                        <div className="w-8 h-8 bg-indigo-600 rounded-lg flex items-center justify-center shadow-lg shadow-indigo-200">
-                            <BookOpen className="text-white" size={20} />
+            {/* Login Modal */}
+            {isLoginModalOpen && (
+                <LoginModal onClose={() => setIsLoginModalOpen(false)} />
+            )}
+
+            {/* Navbar - Enlarged for "5x" request */}
+            <nav className="fixed w-full z-50 bg-white/90 backdrop-blur-md border-b border-slate-100 py-6">
+                <div className="max-w-[95%] mx-auto px-8 flex items-center justify-between">
+                    <div className="flex items-center gap-4">
+                        <div className="w-10 h-10 bg-indigo-600 rounded-lg flex items-center justify-center shadow-md shadow-indigo-200">
+                            <BookOpen className="text-white" size={24} />
                         </div>
-                        <span className="font-extrabold text-xl tracking-tight">Woner샘 <span className="text-indigo-600">수리논술</span></span>
+                        <span className="font-extrabold text-2xl tracking-tight">Woner샘 <span className="text-indigo-600">수리논술</span></span>
                     </div>
-                    <div className="flex gap-4">
+                    <div className="flex gap-6 items-center">
                         <button
-                            onClick={() => setIsAiGradingOpen(true)}
-                            className="flex items-center gap-2 px-4 py-2 bg-gradient-to-r from-violet-500 to-indigo-500 text-white font-bold rounded-full text-sm hover:opacity-90 transition-all shadow-md animate-pulse"
+                            onClick={() => user ? setIsAiGradingOpen(true) : setIsLoginModalOpen(true)}
+                            className="flex items-center gap-2 px-5 py-2.5 bg-gradient-to-r from-violet-500 to-indigo-500 text-white font-bold rounded-full text-sm hover:opacity-90 transition-all shadow-md animate-pulse"
                         >
                             <Sparkles size={16} /> AI 채점 체험
                         </button>
-                        <Link
-                            to="/chat"
-                            className="flex items-center gap-2 px-4 py-2 bg-indigo-50 text-indigo-700 font-bold rounded-full text-sm hover:bg-indigo-100 transition-all border border-indigo-200"
+                        <button
+                            onClick={() => user ? navigate('/chat') : setIsLoginModalOpen(true)}
+                            className="flex items-center gap-2 px-5 py-2.5 bg-indigo-50 text-indigo-700 font-bold rounded-full text-sm hover:bg-indigo-100 transition-all border border-indigo-200"
                         >
                             <Sparkles size={16} /> 대학별 입시 챗봇
-                        </Link>
-                        <Link
-                            to="/materials"
-                            className="flex items-center gap-2 px-4 py-2 bg-white text-slate-600 font-bold rounded-full text-sm hover:bg-slate-50 transition-all border border-slate-200"
+                        </button>
+                        <button
+                            onClick={() => user ? navigate('/materials') : setIsLoginModalOpen(true)}
+                            className="flex items-center gap-2 px-5 py-2.5 bg-white text-slate-600 font-bold rounded-full text-sm hover:bg-slate-50 transition-all border border-slate-200"
                         >
                             <BookOpen size={16} /> 기출 자료실
-                        </Link>
+                        </button>
                         <button
-                            onClick={() => setIsPaymentOpen(true)}
-                            className="flex items-center gap-2 px-4 py-2 bg-indigo-50 text-indigo-700 font-bold rounded-full text-sm hover:bg-indigo-100 transition-all border border-indigo-200"
+                            onClick={() => user ? setIsPaymentOpen(true) : setIsLoginModalOpen(true)}
+                            className="flex items-center gap-2 px-5 py-2.5 bg-indigo-50 text-indigo-700 font-bold rounded-full text-sm hover:bg-indigo-100 transition-all border border-indigo-200"
                         >
                             <CreditCard size={16} /> 프리패스 구매
                         </button>
-                        <button className="px-5 py-2 bg-slate-900 text-white font-bold rounded-full text-sm hover:bg-slate-800 transition-all hover:scale-105 shadow-md">
-                            로그인
-                        </button>
+
+                        {/* Login / User Profile Button */}
+                        {user ? (
+                            <div className="flex items-center gap-3 px-5 py-2 bg-white border border-indigo-200 rounded-full shadow-sm hover:bg-indigo-50 transition-all cursor-default">
+                                <div className="w-8 h-8 bg-indigo-100 rounded-full flex items-center justify-center text-indigo-600 font-bold border border-indigo-200 text-xs">
+                                    {user.displayName ? user.displayName[0] : 'U'}
+                                </div>
+                                <div className="flex flex-col justify-center">
+                                    <span className="font-bold text-slate-700 text-sm leading-none">
+                                        {user.displayName || '학생'}님
+                                    </span>
+                                    <button
+                                        onClick={() => {
+                                            signOut(auth);
+                                            alert("로그아웃 되었습니다.");
+                                            navigate('/');
+                                        }}
+                                        className="text-[10px] text-slate-400 hover:text-indigo-600 text-left mt-0.5 font-medium transition-colors"
+                                    >
+                                        로그아웃
+                                    </button>
+                                </div>
+                            </div>
+                        ) : (
+                            <button
+                                onClick={() => setIsLoginModalOpen(true)}
+                                className="px-6 py-2.5 bg-slate-900 text-white font-bold rounded-full text-sm hover:bg-slate-800 transition-all hover:scale-105 shadow-md"
+                            >
+                                로그인
+                            </button>
+                        )}
                     </div>
                 </div>
             </nav>
 
-            {/* Hero Section */}
-            <section className="pt-32 pb-24 px-4 bg-gradient-to-b from-indigo-50/50 to-white">
+            {/* Hero Section - Padding adjusted for large header */}
+            <section className="pt-32 pb-16 px-4 bg-gradient-to-b from-indigo-50/50 to-white">
                 <div className="max-w-5xl mx-auto text-center">
-                    <div className="inline-flex items-center gap-2 px-4 py-1.5 bg-indigo-100 text-indigo-700 rounded-full text-xs font-bold mb-8 animate-fade-in border border-indigo-200">
+                    <div className="inline-flex items-center gap-2 px-4 py-1.5 bg-indigo-100 text-indigo-700 rounded-full text-sm font-bold mb-6 animate-fade-in border border-indigo-200">
                         <span className="w-2 h-2 bg-indigo-600 rounded-full animate-pulse"></span>
-                        2026학년도 연세대 수리논술 완벽 대비
+                        2026학년도
+                        <input
+                            type="text"
+                            value={targetUniversity}
+                            onChange={(e) => setTargetUniversity(e.target.value)}
+                            className="bg-transparent border-b-2 border-indigo-500 text-indigo-800 outline-none w-24 text-center focus:border-indigo-700 transition-colors placeholder-indigo-300"
+                            placeholder="대학 입력"
+                        />
+                        수리논술 완벽 대비
                     </div>
-                    <h1 className="text-5xl md:text-7xl font-black mb-6 leading-tight tracking-tight text-slate-900">
+                    <h1 className="text-4xl md:text-6xl font-black mb-6 leading-tight tracking-tight text-slate-900">
                         최상위권 도약,<br />
-                        <span className="text-transparent bg-clip-text bg-gradient-to-r from-indigo-600 to-violet-600">연세대 합격</span>의 꿈을 현실로.
+                        <span className="text-transparent bg-clip-text bg-gradient-to-r from-indigo-600 to-violet-600">{targetUniversity} 합격</span>의 꿈을 현실로.
                     </h1>
-                    <p className="text-xl text-slate-600 mb-10 max-w-2xl mx-auto leading-relaxed">
+                    <p className="text-lg text-slate-600 mb-8 max-w-2xl mx-auto leading-relaxed">
                         논리적 비약은 곧 감점입니다. <br className="md:hidden" />
                         <span className="font-bold text-slate-900">"완벽한 증명 서술"</span>을 체계적으로 훈련받으세요.<br />
-                        워너샘의 노하우가 담긴 <span className="border-b-2 border-indigo-200 font-bold">연세대 전용 교재</span>를 만나보세요.
+                        Woner샘의 노하우가 담긴 <span className="border-b-2 border-indigo-200 font-bold">{targetUniversity} 전용 교재</span>를 만나보세요.
                     </p>
 
                     <div className="flex flex-col sm:flex-row gap-4 justify-center items-center">
                         <button
-                            onClick={() => setIsPaymentOpen(true)}
+                            onClick={() => user ? setIsPaymentOpen(true) : setIsLoginModalOpen(true)}
                             className="w-full sm:w-auto px-8 py-4 bg-indigo-600 text-white font-bold text-lg rounded-2xl hover:bg-indigo-700 transition-all shadow-xl shadow-indigo-200 hover:shadow-indigo-300 transform hover:-translate-y-1 flex items-center justify-center gap-2"
                         >
                             프리패스 신청하기 <ArrowRight size={20} />
@@ -129,7 +176,7 @@ export const LandingPage: React.FC = () => {
 
                     <div className="mt-16 flex flex-wrap justify-center gap-4 text-sm font-bold text-slate-400">
                         <div className="flex items-center gap-1.5 px-4 py-2 bg-slate-50 rounded-lg">
-                            <CheckCircle size={16} className="text-emerald-500" /> 연세대/고려대
+                            <CheckCircle size={16} className="text-emerald-500" /> {targetUniversity}/상위권대
                         </div>
                         <div className="flex items-center gap-1.5 px-4 py-2 bg-slate-50 rounded-lg">
                             <CheckCircle size={16} className="text-emerald-500" /> 교과서 연계율 100%
@@ -157,7 +204,7 @@ export const LandingPage: React.FC = () => {
                                         <div className="h-2 w-4/6 bg-slate-100 rounded"></div>
                                     </div>
                                     <div className="p-4 bg-indigo-50 rounded-xl border border-indigo-100 mt-6">
-                                        <p className="text-indigo-900 font-bold text-sm mb-2">💡 워너샘의 풀이 Tip</p>
+                                        <p className="text-indigo-900 font-bold text-sm mb-2">💡 Woner샘의 풀이 Tip</p>
                                         <p className="text-indigo-700 text-xs leading-relaxed">
                                             이 문제에서는 '중간값 정리'를 명시하지 않으면 2점이 감점됩니다. 반드시 구간 [a,b] 연속 조건을 먼저 서술하세요.
                                         </p>
@@ -170,17 +217,17 @@ export const LandingPage: React.FC = () => {
                                 <BookOpen size={24} />
                             </div>
                             <h2 className="text-3xl md:text-4xl font-black mb-6 leading-tigher">
-                                단순 인강이 아닙니다.<br />
-                                <span className="text-indigo-600">"살아있는 온라인 교재"</span>입니다.
+                                듣기만 하는 강의는 잊으세요.<br />
+                                <span className="text-indigo-600">"직접 체험하는 반응형 학습"</span>입니다.
                             </h2>
                             <p className="text-lg text-slate-500 mb-8 leading-relaxed">
-                                종이책은 업데이트되지 않습니다. 워너샘의 온라인 교재는 매년 바뀌는 기출 트렌드에 맞춰 실시간으로 내용이 추가됩니다.<br /><br />
+                                종이책은 업데이트되지 않습니다. Woner샘의 온라인 교재는 매년 바뀌는 기출 트렌드에 맞춰 실시간으로 내용이 추가됩니다.<br /><br />
                                 문제를 풀다가 막히면 바로 탭하세요. 관련 개념과 풀이 팁이 즉시 팝업됩니다.
                             </p>
                             <ul className="space-y-4">
                                 <li className="flex items-center gap-3 font-bold text-slate-700">
                                     <div className="w-6 h-6 rounded-full bg-indigo-100 flex items-center justify-center text-indigo-600 text-xs">1</div>
-                                    EBS 수능특강/수능완성 완벽 변형
+                                    교과서에서 출제된 논술 분석
                                 </li>
                                 <li className="flex items-center gap-3 font-bold text-slate-700">
                                     <div className="w-6 h-6 rounded-full bg-indigo-100 flex items-center justify-center text-indigo-600 text-xs">2</div>

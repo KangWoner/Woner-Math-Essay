@@ -2,7 +2,7 @@ import React, { useState, useEffect } from 'react';
 import { Upload, CheckCircle, Loader2, AlertCircle, FileText, X, Video, Sparkles, Target, Search } from 'lucide-react';
 import { gradeSubmission, generateWorkbook } from '../services/geminiService';
 import type { FileData, GradingResult, UserProfile } from '../types';
-import { jsPDF } from "jspdf";
+// import { jsPDF } from "jspdf";
 import { auth, db } from '../firebaseConfig';
 import { doc, getDoc, updateDoc, increment, collection, query, where, getDocs, orderBy } from "firebase/firestore";
 
@@ -341,52 +341,15 @@ export const AiGrading: React.FC<AiGradingProps> = ({ onClose }) => {
             }
 
             // 4. Create HTML Report
-            // Pre-calculate dynamic HTML sections to avoid nested template literal issues
+            // Pre-calculate dynamic HTML sections
             const detailedRows = result.detailedScores ? result.detailedScores.map((item: any) => `
                 <tr>
                     <td>${item.category}</td>
                     <td>${item.maxScore}</td>
                     <td><strong>${item.score}</strong></td>
+                    <td> - </td>
                 </tr>
             `).join('') : '';
-
-            const deductionsHtml = (result.deductions && result.deductions.length > 0) ? `
-                <div style="margin-top: 20px;">
-                    <p style="font-weight: 700; color: #dc2626; margin-bottom: 10px; font-size: 14px;">⚠️ 감점 사유</p>
-                    <ul style="list-style: none; padding: 0;">
-                        ${result.deductions.map((d: string) => `<li style="margin-bottom: 5px; color: #ef4444; font-size: 14px;">• ${d}</li>`).join('')}
-                    </ul>
-                </div>
-            ` : '';
-
-            const weakTopicsHtml = result.weakTopics ? result.weakTopics.map((topic: string) => `<span class="tag tag-red">#${topic}</span>`).join('') : '';
-
-            const goodPointsHtml = (result.goodPoints && result.goodPoints.length > 0) ? `
-                <div style="background: #f0fdf4; border: 1px solid #bbf7d0; padding: 20px; border-radius: 12px; margin-bottom: 20px;">
-                    <p style="font-weight: 700; color: #166534; margin-bottom: 10px; font-size: 16px;">👍 잘한 점 (Good Points)</p>
-                    <ul style="list-style: none; padding: 0;">
-                        ${result.goodPoints.map((p: string) => `<li style="margin-bottom: 5px; color: #15803d; font-size: 14px;">• ${p}</li>`).join('')}
-                    </ul>
-                </div>
-            ` : '';
-
-            const badPointsHtml = (result.badPoints && result.badPoints.length > 0) ? `
-                <div style="background: #fef2f2; border: 1px solid #fecaca; padding: 20px; border-radius: 12px; margin-bottom: 20px;">
-                    <p style="font-weight: 700; color: #b91c1c; margin-bottom: 10px; font-size: 16px;">👎 보완할 점 (Mistakes & Improvements)</p>
-                    <ul style="list-style: none; padding: 0;">
-                        ${result.badPoints.map((p: string) => `<li style="margin-bottom: 5px; color: #dc2626; font-size: 14px;">• ${p}</li>`).join('')}
-                    </ul>
-                </div>
-            ` : '';
-
-            const correctionsHtml = result.corrections ? `
-                <div style="margin-top: 30px; margin-bottom: 30px;">
-                     <h2 style="color: #1e293b; font-size: 18px; font-weight: 700; border-left: 5px solid #22c55e; padding-left: 12px; margin-bottom: 15px;">📝 모범 답안 (Model Solution)</h2>
-                     <div style="background: #fffbeb; border: 1px solid #fde68a; padding: 20px; border-radius: 12px; font-family: monospace; white-space: pre-wrap; font-size: 14px; color: #92400e; line-height: 1.8;">
-                        ${result.corrections}
-                     </div>
-                </div>
-            ` : '';
 
             const similarProblemsHtml = workbookContent.similarProblems ? workbookContent.similarProblems.map((prob: any, idx: number) => `
                 <div class="problem-card">
@@ -401,121 +364,387 @@ export const AiGrading: React.FC<AiGradingProps> = ({ onClose }) => {
 <head>
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
-    <title>${workbookContent.studentName} 학생 수리논술 분석 보고서</title>
+    <title>모의수리논술 평가 리포트 - ${workbookContent.studentName}</title>
+    <!-- MathJax for rendering LaTeX -->
+    <script>
+    window.MathJax = {
+      tex: { inlineMath: [['$', '$'], ['\\(', '\\)']] },
+      svg: { fontCache: 'global' }
+    };
+    </script>
+    <script id="MathJax-script" async src="https://cdn.jsdelivr.net/npm/mathjax@3/es5/tex-mml-chtml.js"></script>
     <style>
         @import url('https://cdn.jsdelivr.net/gh/orioncactus/pretendard/dist/web/static/pretendard.css');
-        body { font-family: 'Pretendard', sans-serif; max-width: 800px; margin: 0 auto; padding: 40px; line-height: 1.6; color: #333; background-color: #f9fafb; }
-        .container { background: white; padding: 40px; border-radius: 20px; box-shadow: 0 10px 30px rgba(0,0,0,0.05); }
-        h1 { color: #4338ca; border-bottom: 2px solid #e0e7ff; padding-bottom: 20px; margin-bottom: 30px; font-size: 24px; font-weight: 800; }
-        h2 { color: #1e293b; font-size: 18px; font-weight: 700; margin-top: 40px; margin-bottom: 15px; border-left: 5px solid #6366f1; padding-left: 12px; }
-        .info-grid { display: grid; grid-template-columns: repeat(2, 1fr); gap: 15px; background: #f8fafc; padding: 20px; border-radius: 12px; margin-bottom: 40px; border: 1px solid #e2e8f0; }
-        .info-item { display: flex; flex-direction: column; }
-        .info-label { font-size: 12px; color: #64748b; font-weight: 700; text-transform: uppercase; }
-        .info-value { font-size: 16px; color: #0f172a; font-weight: 600; }
         
-        .score-card { background: linear-gradient(135deg, #4f46e5 0%, #4338ca 100%); color: white; padding: 30px; border-radius: 16px; text-align: center; margin-bottom: 30px; }
-        .score-val { font-size: 48px; font-weight: 900; line-height: 1; }
-        .score-max { font-size: 18px; opacity: 0.8; font-weight: 500; }
+        :root {
+            --bg-color: #121212;
+            --card-bg: #1e1e1e;
+            --text-main: #e0e0e0;
+            --text-sub: #a0a0a0;
+            --accent-green: #22c55e;
+            --accent-red: #ef4444;
+            --accent-purple: #a855f7;
+            --border-color: #333333;
+        }
 
-        table { width: 100%; border-collapse: collapse; margin-top: 10px; border-radius: 8px; overflow: hidden; border: 1px solid #e2e8f0; }
-        th, td { padding: 12px 16px; text-align: left; border-bottom: 1px solid #e2e8f0; }
-        th { background: #f1f5f9; color: #475569; font-weight: 700; font-size: 14px; }
-        td { background: white; font-size: 14px; color: #334155; }
+        body {
+            font-family: 'Pretendard', sans-serif;
+            background-color: var(--bg-color);
+            color: var(--text-main);
+            margin: 0;
+            padding: 40px;
+            line-height: 1.6;
+        }
+
+        .container {
+            max-width: 900px;
+            margin: 0 auto;
+        }
+
+        /* Header */
+        .header {
+            display: flex;
+            justify-content: space-between;
+            align-items: flex-end;
+            margin-bottom: 20px;
+            border-bottom: 1px solid var(--border-color);
+            padding-bottom: 15px;
+        }
+        .header h1 {
+            color: var(--accent-purple);
+            font-size: 28px;
+            font-weight: 800;
+            margin: 0;
+        }
+        .header .meta {
+            text-align: right;
+            font-size: 12px;
+            color: var(--text-sub);
+        }
+        .header .student-name {
+            font-size: 18px;
+            font-weight: 700;
+            color: white;
+            margin-bottom: 5px;
+        }
+
+        /* Intro Box */
+        .intro-box {
+            background-color: var(--card-bg);
+            border: 1px solid var(--border-color);
+            border-radius: 8px;
+            padding: 20px;
+            font-size: 14px;
+            margin-bottom: 30px;
+            color: var(--text-sub);
+        }
+        .intro-box strong { color: white; }
+
+        /* Total Score */
+        .score-section {
+            background-color: var(--card-bg);
+            border: 1px solid var(--border-color);
+            border-radius: 8px;
+            padding: 40px;
+            text-align: center;
+            margin-bottom: 30px;
+        }
+        .score-label {
+            font-size: 14px;
+            color: var(--text-sub);
+            text-transform: uppercase;
+            letter-spacing: 1px;
+            margin-bottom: 15px;
+        }
+        .score-val {
+            font-size: 60px;
+            font-weight: 900;
+            color: white;
+            line-height: 1;
+        }
+        .score-max {
+            font-size: 24px;
+            color: var(--text-sub);
+        }
+
+        /* Tables */
+        .section-title {
+            font-size: 18px;
+            font-weight: 700;
+            color: #60a5fa; /* Blue title */
+            margin-bottom: 15px;
+            border-left: 4px solid #60a5fa;
+            padding-left: 12px;
+            margin-top: 40px;
+        }
         
-        .tag { display: inline-block; padding: 4px 10px; border-radius: 99px; font-size: 12px; font-weight: 700; margin-right: 6px; margin-bottom: 6px; }
-        .tag-red { background: #fef2f2; color: #dc2626; border: 1px solid #fecaca; }
-        .tag-blue { background: #eff6ff; color: #2563eb; border: 1px solid #dbeafe; }
+        table {
+            width: 100%;
+            border-collapse: collapse;
+            background-color: var(--card-bg);
+            border-radius: 8px;
+            overflow: hidden;
+            font-size: 14px;
+        }
+        th {
+            background-color: #2d2d2d;
+            color: var(--text-sub);
+            padding: 12px 16px;
+            text-align: left;
+            font-weight: 600;
+            border-bottom: 1px solid var(--border-color);
+        }
+        td {
+            padding: 15px 16px;
+            border-bottom: 1px solid var(--border-color);
+            color: var(--text-main);
+        }
+        tr:last-child td { border-bottom: none; }
+        .score-highlight { color: #60a5fa; font-weight: 700; }
+        .score-total { color: #f472b6; font-weight: 700; } /* Pink for total */
 
-        .box { padding: 20px; border-radius: 12px; font-size: 15px; margin-bottom: 15px; }
-        .box-blue { background: #f0f9ff; border: 1px solid #bae6fd; color: #0369a1; }
-        .box-yellow { background: #fffbeb; border: 1px solid #fde68a; color: #92400e; }
-        .box-gray { background: #f8fafc; border: 1px solid #e2e8f0; color: #475569; }
+        /* Analysis Boxes */
+        .analysis-box {
+            border: 1px solid var(--border-color);
+            background-color: var(--card-bg);
+            border-radius: 8px;
+            padding: 20px;
+            margin-bottom: 20px;
+        }
+        
+        .box-green { border: 1px solid #14532d; background: #052e16; }
+        .box-title-green { color: #4ade80; font-weight: 700; display: flex; items-center; gap: 8px; margin-bottom: 10px; font-size: 15px; }
+        .box-content-green li { color: #bbf7d0; margin-bottom: 6px; font-size: 14px; }
 
-        .problem-card { border: 1px solid #e2e8f0; border-radius: 12px; padding: 20px; margin-bottom: 20px; background: white; }
-        .problem-q { font-weight: 700; color: #1e293b; margin-bottom: 10px; font-size: 15px; }
-        .problem-a { font-size: 14px; color: #475569; background: #f1f5f9; padding: 10px; rounded-lg: 8px; }
+        .box-red { border: 1px solid #7f1d1d; background: #450a0a; }
+        .box-title-red { color: #f87171; font-weight: 700; margin-bottom: 10px; font-size: 15px; }
+        .box-content-red li { color: #fecaca; margin-bottom: 6px; font-size: 14px; }
 
-        .footer { margin-top: 50px; text-align: center; color: #94a3b8; font-size: 12px; border-top: 1px solid #e2e8f0; padding-top: 20px; }
+        .box-blue { border: 1px solid #1e3a8a; background: #172554; }
+        .box-title-blue { color: #60a5fa; font-weight: 700; margin-bottom: 10px; font-size: 15px; }
+        
+        .model-answer {
+            background-color: #000;
+            border: 1px solid var(--border-color);
+            padding: 20px;
+            border-radius: 8px;
+            font-family: monospace;
+            color: #d1d5db;
+            margin-top: 20px;
+            white-space: pre-wrap;
+        }
+
+        /* Review Section */
+        .review-section {
+            display: grid;
+            gap: 20px;
+            background: var(--card-bg);
+            padding: 30px;
+            border-radius: 12px;
+            border: 1px solid var(--border-color);
+        }
+        .review-item {
+            margin-bottom: 15px;
+        }
+        .review-tag {
+            display: inline-block;
+            background: #374151;
+            color: white;
+            padding: 2px 8px;
+            border-radius: 4px;
+            font-size: 12px;
+            margin-bottom: 5px;
+            font-weight: 700;
+        }
+        
+        /* Feedback Grid */
+        .feedback-grid {
+            display: grid;
+            grid-template-columns: 1fr 1fr;
+            gap: 20px;
+            margin-top: 20px;
+        }
+        .feedback-col {
+            background: var(--card-bg);
+            border: 1px solid var(--border-color);
+            padding: 20px;
+            border-radius: 8px;
+        }
+        .feedback-title {
+            color: #fbbf24;
+            font-weight: 700;
+            margin-bottom: 12px;
+            font-size: 15px;
+            border-bottom: 1px solid #4b5563;
+            padding-bottom: 8px;
+        }
+        .feedback-list {
+            list-style: none;
+            padding: 0;
+            font-size: 13px;
+            color: #d1d5db;
+        }
+        .feedback-list li { margin-bottom: 8px; position: relative; padding-left: 12px; }
+        .feedback-list li::before { content: "•"; position: absolute; left: 0; color: #6b7280; }
+
+        .footer {
+            margin-top: 60px;
+            text-align: center;
+            font-size: 12px;
+            color: #525252;
+            border-top: 1px solid #262626;
+            padding-top: 20px;
+        }
     </style>
 </head>
 <body>
     <div class="container">
-        <h1>📑 수리논술 AI 분석 보고서</h1>
-
-        <div class="info-grid">
-            <div class="info-item">
-                <span class="info-label">학생 이름</span>
-                <span class="info-value">${workbookContent.studentName}</span>
+        <!-- Header -->
+        <div class="header">
+            <div>
+                <h1>모의수리논술 평가 리포트</h1>
+                <div style="font-size: 14px; color: #a3a3a3; margin-top: 4px;">
+                    ${selectedUniversity} ${selectedYear} | ${selectedProblemData?.problemNumber || "문제"}
+                </div>
             </div>
-            <div class="info-item">
-                <span class="info-label">분석 일시</span>
-                <span class="info-value">${new Date().toLocaleDateString()}</span>
-            </div>
-            <div class="info-item">
-                <span class="info-label">대학 / 연도</span>
-                <span class="info-value">${selectedUniversity} ${selectedYear}</span>
-            </div>
-            <div class="info-item">
-                <span class="info-label">문항 정보</span>
-                <span class="info-value">${selectedProblemData?.problemNumber || "문항 1"}</span>
+            <div class="meta">
+                <div class="student-name">STUDENT: ${workbookContent.studentName}</div>
+                <div>Generated: ${new Date().toLocaleDateString()}</div>
             </div>
         </div>
 
-        <div class="score-card">
-            <div class="score-val">${result.score}</div>
-            <div class="score-max">/ ${result.maxScore} 점</div>
+        <!-- Intro -->
+        <div class="intro-box">
+             안녕하세요. <strong>${workbookContent.studentName}</strong> 학생의 답안에 대한 AI 심층 분석 결과를 전달해 드립니다.<br>
+             제출해주신 답안은 ${selectedUniversity}의 평가 기준인 <strong>문제 이해력, 논리적 전개, 계산의 정확성</strong>을 기준으로 분석되었습니다.
         </div>
 
-        <h2>📊 1. 상세 채점 결과</h2>
+        <!-- Score -->
+        <div class="score-section">
+            <div class="score-label">총점 (TOTAL SCORE)</div>
+            <div>
+                <span class="score-val">${result.score}</span>
+                <span class="score-max"> / ${result.maxScore} 점</span>
+            </div>
+        </div>
+
+        <!-- Detailed Scores -->
+        <div class="section-title">| 채점 기준별 상세 점수</div>
         <table>
             <thead>
                 <tr>
-                    <th width="40%">평가 항목</th>
-                    <th width="20%">배점</th>
-                    <th width="20%">획득 점수</th>
+                    <th width="30%">평가 항목</th>
+                    <th width="15%">배점</th>
+                    <th width="15%">득점</th>
+                    <th width="40%">비고</th>
                 </tr>
             </thead>
             <tbody>
                 ${detailedRows}
+                <tr>
+                    <td><strong>합계</strong></td>
+                    <td><strong>${result.maxScore}점</strong></td>
+                    <td class="score-total">${result.score}점</td>
+                    <td> - </td>
+                </tr>
             </tbody>
         </table>
 
-        ${deductionsHtml}
+        <!-- Question Analysis -->
+        <div class="section-title">| 문제 평가 및 첨삭 (Detailed Analysis)</div>
+        
+        <!-- Strengths -->
+        <div class="analysis-box box-green">
+            <div class="box-title-green">✔️ 강점 (Strengths)</div>
+            <ul class="box-content-green" style="list-style: none; padding: 0;">
+                ${result.goodPoints && result.goodPoints.length > 0
+                    ? result.goodPoints.map(p => `<li>• ${p}</li>`).join('')
+                    : (result.subProblemDetails?.flatMap(d => d.strengths || []).map(s => `<li>• ${s}</li>`).join('') || '<li>특별히 강조할 강점이 감지되지 않았습니다.</li>')}
+            </ul>
+        </div>
 
+        <!-- Weaknesses -->
+        <div class="analysis-box box-red">
+            <div class="box-title-red">⚠️ 약점 & 감점 요인 (Weaknesses)</div>
+            <ul class="box-content-red" style="list-style: none; padding: 0;">
+                ${result.deductions && result.deductions.length > 0
+                    ? result.deductions.map(d => `<li>• ${d}</li>`).join('')
+                    : '<li>특별한 감점 요인이 없습니다. 훌륭합니다.</li>'}
+                
+                ${result.weakTopics && result.weakTopics.length > 0
+                    ? result.weakTopics.map(t => `<li style="margin-top:8px; color: #fca5a5;">[학습 필요] ${t}</li>`).join('')
+                    : ''}
+            </ul>
+        </div>
+
+        <!-- Model Answer -->
         <div style="margin-top: 30px;">
-            ${goodPointsHtml}
-            ${badPointsHtml}
+            <div style="font-weight: 700; color: #e5e7eb; margin-bottom: 10px;">모범 답안 (Model Solution)</div>
+            <div class="model-answer">${result.corrections}</div>
+            <div style="font-size: 12px; color: #6b7280; margin-top: 5px;">* LaTeX 수식은 자동으로 렌더링됩니다.</div>
         </div>
 
-        ${correctionsHtml}
-
-        <h2>🧩 2. 취약점 분석 (Weakness Analysis)</h2>
-        <div class="box box-yellow">
-            ${workbookContent.weaknessAnalysis}
+        <!-- Overall Review -->
+        <div class="section-title">| 총평 (Overall Evaluation)</div>
+        <div class="review-section">
+            <div style="color: #d1d5db; white-space: pre-wrap;">${result.feedback}</div>
         </div>
+
+        <!-- Feedback for Improvement -->
+        <div class="section-title">| 개선을 위한 피드백 (Feedback)</div>
+        <div style="font-size: 13px; color: #9ca3af; margin-bottom: 15px;">
+            이미 만점에 가까운 실력이지만, 실전에서 더욱 돋보이는 답안을 작성하기 위한 시소한 팁을 드립니다.
+        </div>
+        
+        <div class="feedback-grid">
+            <!-- Layout Advice -->
+            <div class="feedback-col">
+                <div class="feedback-title">1. 답안의 가독성 (Layout)</div>
+                <ul class="feedback-list">
+                    ${result.feedbackDetailed?.layoutAdvice?.map((item: string) => `<li>${item}</li>`).join('') || '<li>제공된 조언이 없습니다.</li>'}
+                </ul>
+            </div>
+
+            <!-- Definitions -->
+            <div class="feedback-col">
+                <div class="feedback-title">2. 용어의 명확한 정의</div>
+                <ul class="feedback-list">
+                    ${result.feedbackDetailed?.conceptDefinitions?.map((item: string) => `<li>${item.replace(':', ':<br><span style="color:#9ca3af">')}</span></li>`).join('') || '<li>특별히 정의가 필요한 용어가 없습니다.</li>'}
+                </ul>
+            </div>
+        </div>
+
+        <!-- Workbook Section (Original Content) -->
+        <div class="section-title" style="margin-top: 60px; border-color: #a855f7; color: #a855f7;">| 오답노트 & 유사 문제 (Workbook)</div>
+        
+        <div style="margin-bottom: 30px;">
+            <h3 style="color: #e5e7eb; font-size: 16px;">🧩 취약점 분석</h3>
+            <div style="background: #262626; padding: 15px; border-radius: 8px; color: #d4d4d4; font-size: 14px;">
+                ${workbookContent.weaknessAnalysis}
+            </div>
+        </div>
+
+        <div style="margin-bottom: 30px;">
+            <h3 style="color: #e5e7eb; font-size: 16px;">📚 핵심 개념 복습</h3>
+            <div style="background: #1e3a8a; padding: 15px; border-radius: 8px; color: #bfdbfe; font-size: 14px; border: 1px solid #2563eb;">
+                ${workbookContent.conceptReview}
+            </div>
+        </div>
+
         <div>
-            ${weakTopicsHtml}
-        </div>
-
-        <h2>📚 3. 핵심 개념 정리 (Concept Review)</h2>
-        <div class="box box-blue">
-            ${workbookContent.conceptReview}
-        </div>
-
-        <h2>🎯 4. 실전! 유사 변형 문제</h2>
-        ${similarProblemsHtml}
-
-        <h2>💬 5. 총평 (General Review)</h2>
-        <div class="box box-gray">
-            ${result.feedback}
+            <h3 style="color: #e5e7eb; font-size: 16px;">🎯 실전! 유사 변형 문제</h3>
+            ${similarProblemsHtml}
         </div>
 
         <div class="footer">
             HaMa Essay Tutor AI Analysis Report | Generated by Gemini 2.0 Flash/Pro
+            <br>
+            <span style="color: #a855f7; font-weight: 700;">지금의 실력을 잘 유지한다면 실제 시험에서도 매우 좋은 결과를 얻을 수 있을 것입니다. 고생 많으셨습니다.</span>
         </div>
     </div>
 </body>
 </html>
+
             `;
 
             const blob = new Blob([htmlContent], { type: 'text/html' });
@@ -608,6 +837,7 @@ export const AiGrading: React.FC<AiGradingProps> = ({ onClose }) => {
                                     className="w-full p-3 bg-white border border-slate-200 rounded-xl font-bold text-slate-700 outline-none focus:border-indigo-500 focus:ring-2 focus:ring-indigo-100 transition-all appearance-none"
                                 >
                                     <option value="gemini-2.0-flash-exp">⚡ Gemini 2.0 Flash (속도/영상 최적 - 추천)</option>
+                                    <option value="gemini-3.0-flash">⚡⚡ Gemini 3.0 Flash (최신/초고속)</option>
                                     <option value="gemini-1.5-pro">🧠 Gemini 1.5 Pro (심층 추론/고성능)</option>
                                     <option value="gemini-3.0-pro">💎 Gemini 3.0 Pro (최고 성능/프리미엄 - 5크레딧)</option>
                                     <option value="gemini-1.5-flash">🚀 Gemini 1.5 Flash (초고속)</option>

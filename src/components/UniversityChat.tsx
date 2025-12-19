@@ -1,5 +1,9 @@
 import React, { useState, useEffect } from 'react';
-import { Send, GraduationCap, Building2, Calendar, FileText, Loader2 } from 'lucide-react';
+import { Send, GraduationCap, Building2, Calendar, FileText, Loader2, Home } from 'lucide-react';
+import { useNavigate } from 'react-router-dom';
+import { onAuthStateChanged } from 'firebase/auth';
+import { db, auth } from '../firebaseConfig';
+import { collection, getDocs, query, orderBy } from 'firebase/firestore';
 
 // Static list from UniversityMaterials
 const UNIVERSITY_LIST = [
@@ -12,11 +16,6 @@ const UNIVERSITY_LIST = [
 
 const YEAR_LIST = ['2026', '2025', '2024', '2023', '2022', '2021', '2020'];
 
-import { db } from '../firebaseConfig';
-import { collection, getDocs, query, orderBy } from 'firebase/firestore';
-
-// ... (keep unused imports if needed, or remove)
-
 const UniversityChat: React.FC = () => {
     const [universities, setUniversities] = useState<string[]>([]);
     const [years, setYears] = useState<string[]>([]);
@@ -28,6 +27,18 @@ const UniversityChat: React.FC = () => {
     const [input, setInput] = useState('');
     const [isLoading, setIsLoading] = useState(false);
     const [isServerConnected, setIsServerConnected] = useState<boolean | null>(null);
+    const navigate = useNavigate();
+
+    // Check Auth
+    useEffect(() => {
+        const unsubscribe = onAuthStateChanged(auth, (user) => {
+            if (!user) {
+                alert("로그인이 필요한 서비스입니다.");
+                navigate('/');
+            }
+        });
+        return () => unsubscribe();
+    }, [navigate]);
 
     // Initial Load: Fetch Universities from Firestore
     useEffect(() => {
@@ -174,6 +185,13 @@ const UniversityChat: React.FC = () => {
                         <p className="text-sm font-medium text-indigo-400">AI Based Consultant</p>
                     </div>
                 </div>
+
+                <button
+                    onClick={() => navigate('/')}
+                    className="w-full p-4 bg-white border-2 border-slate-200 text-slate-600 font-bold rounded-2xl hover:bg-slate-50 hover:border-slate-300 transition-all flex items-center justify-center gap-2"
+                >
+                    <Home size={20} /> 메인으로 돌아가기
+                </button>
 
                 <div className="space-y-8 flex-1">
                     <div className="space-y-3">

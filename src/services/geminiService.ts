@@ -60,7 +60,7 @@ export const gradeSubmission = async (
 
     // Map "gemini-3.0-pro" and retired "gemini-1.5-pro" to the latest working model
     let actualModelName = modelName;
-    if (modelName === "gemini-3.0-pro" || modelName === "gemini-1.5-pro") {
+    if (modelName === "gemini-3.0-pro" || modelName === "gemini-1.5-pro" || modelName === "gemini-3.0-flash") {
         actualModelName = "gemini-2.0-flash-exp"; // 1.5 is retired. 2.0 Flash is the successor/best available.
     }
 
@@ -102,7 +102,16 @@ export const gradeSubmission = async (
                         }
                     },
                     weakTopics: { type: SchemaType.ARRAY, items: { type: SchemaType.STRING }, description: "부족한 수학 개념 리스트" },
-                    corrections: { type: SchemaType.STRING, description: "올바른 풀이 및 모범 답안 (LaTeX 수식 사용, 단계별 작성)" }
+                    corrections: { type: SchemaType.STRING, description: "올바른 풀이 및 모범 답안 (LaTeX 수식 사용, 단계별 작성)" },
+
+                    // Premium Feedback
+                    feedbackDetailed: {
+                        type: SchemaType.OBJECT,
+                        properties: {
+                            layoutAdvice: { type: SchemaType.ARRAY, items: { type: SchemaType.STRING }, description: "답안 가독성, 서술 구조, 여백 활용 등에 대한 구체적인 조언 (3~4줄)" },
+                            conceptDefinitions: { type: SchemaType.ARRAY, items: { type: SchemaType.STRING }, description: "학생이 오개념을 가지고 있거나 모호하게 사용한 용어에 대한 명확한 정의 (예: '평균값 정리의 정확한 조건')" }
+                        }
+                    }
                 }
             }
         }
@@ -160,6 +169,8 @@ export const gradeSubmission = async (
        - **탁월한 점 (Strengths)**: 단순히 "답이 맞았다"가 아니라, 학생의 "창의적인 접근", "논리적 간결함", "정의에 입각한 서술" 등 구체적인 수학적 강점을 찾아내어 칭찬하세요.
        - **학습이 필요한 개념 (Concepts for Study)**: 학생이 틀린 부분에서 드러난 부족한 수학 개념(예: "부분적분법", "조건부확률", "평균값 정리")을 구체적으로 명시하고, 왜 복습이 필요한지 설명하세요.
        - **총평 (General Review)**: 학생의 답안을 통해 보이는 수학적 습관(예: 계산을 서두름, 정의보다 공식 암기에 의존 등)을 진단하고, 앞으로의 학습 방향을 제시하는 고품질의 멘토링 코멘트를 작성하세요.
+       - **답안 가독성 (Layout Advice)**: 글씨체, 수식의 정렬, 줄바꿈, 그래프 활용 등 답안의 전달력을 높이기 위한 구체적인 조언을 제공하세요.
+       - **용어 정의 (Definitions)**: 학생이 풀이에서 사용한 핵심 용어 중 정확한 정의가 필요한 개념 1~2개를 선정하여 교과서적인 명확한 정의를 제시하세요.
 
     5. 올바른 풀이 과정(모범 답안)을 LaTeX 수식을 사용하여 단계별로 상세히 제시하세요.
     
